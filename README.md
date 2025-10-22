@@ -102,6 +102,12 @@ Prevents wasteful rule generation:
 
 ### Usage
 
+```
+make
+```
+
+### Usage
+
 #### Train a model from existing rules
 ```
 ./rulecat -t password-rules.txt -m output.model
