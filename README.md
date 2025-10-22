@@ -41,16 +41,10 @@ Creates entirely new rules from learned patterns:
 -   Generates parameters using learned character/position distributions
 -   70% probability of using top learned characters, 30% type-based generation
 -   Validates rules to avoid conflicts (e.g., `sXX` where both chars are identical)
+
 ### 3. **Mutation Mode** (`-g mutate`)
 
-Applies random mutations to existing rules:
-
-**Four Mutation Types:**
-
--   **Add**: Inserts random operations at any position
--   **Remove**: Deletes random operations
--   **Replace**: Swaps operations with new ones
--   **Transform**: Changes parameters of existing operations
+Applies random mutations to existing rules (no training dataset needed):
 
 **Mutation Features:**
 
@@ -62,7 +56,7 @@ Applies random mutations to existing rules:
 
 ### 4. **Guided Mode** (`-g guided`)
 
-Hybrid approach combining mutation with pattern validation:
+Hybrid approach combining mutation with trained input:
 
 -   Mutates input rules like mutation mode
 -   Validates each mutation against learned patterns
@@ -116,7 +110,7 @@ Prevents wasteful rule generation:
 ```
 ./rulecat -g model -n 1000 -m output.model > new-rules.txt
 ```
-#### Mutate existing rules (max 3 mutations each)
+#### Mutate existing rules (max 3 mutations each), no training needed as mutations are done directly on inputs without reference
 ```
 ./rulecat -g mutate -n 500 -i base-rules.txt -x 3 > mutated-rules.txt
 ```
