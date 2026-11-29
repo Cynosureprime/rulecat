@@ -779,7 +779,8 @@ int has_repeated_idempotent_at_position(ParsedOperation* ops, int op_count) {
 
 // Main conflict detection function
 int has_operation_conflict(ParsedOperation* ops, int op_count) {
-    if (op_count < 2) return 0;
+    // One operation can still be a no-op on its own (sXX, *NN)
+    if (op_count < 1) return 0;
 
     // Check for repeated idempotent/positional operations
     if (has_repeated_idempotent_at_position(ops, op_count)) {
