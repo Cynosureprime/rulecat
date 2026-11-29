@@ -11,6 +11,7 @@ SRCS = main.c \
        analysis.c \
        generation.c \
        modelIO.c \
+       rule_ops.c \
        m_twist.c
 
 # Object files
