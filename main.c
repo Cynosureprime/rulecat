@@ -13,6 +13,7 @@
 #include "m_twist.h"
 
 static int mutations_applied = 0;
+static int same_rule(const char* a, const char* b);
 static int mutations_by_type[4] = {0};
 
 
@@ -202,21 +203,25 @@ int main(int argc, char* argv[]) {
         }
 
         char rule_buffer[MAX_RULE_LENGTH];
-        int rules_per_input = rules_to_generate;
         int input_rule_count = 0;
 
-        // Count input rules first
+        // Count the input rules that will be used: -n is shared among these
+        // only, so a rejected input does not take a share it cannot fill
         while (fgets(rule_buffer, sizeof(rule_buffer), input_fp)) {
             rule_buffer[strcspn(rule_buffer, "\n")] = 0;
-            if (strlen(rule_buffer) > 0 && rule_buffer[0] != '#') {
+            if (strlen(rule_buffer) > 0 && rule_buffer[0] != '#' &&
+                validate_rule(rule_buffer)) {
                 input_rule_count++;
             }
         }
         rewind(input_fp);
 
-        if (input_rule_count > 0) {
-            rules_per_input = (rules_to_generate + input_rule_count - 1) / input_rule_count;
-        }
+        // Each input gets n / count rules, the first n % count one more,
+        // plus whatever the inputs before it could not produce
+        int share_base = input_rule_count > 0 ? rules_to_generate / input_rule_count : 0;
+        int share_extra = input_rule_count > 0 ? rules_to_generate % input_rule_count : 0;
+        int input_index = 0;
+        int carry = 0;
 
         // Generate rules
         while (fgets(rule_buffer, sizeof(rule_buffer), input_fp) && total_generated < rules_to_generate) {
@@ -228,8 +233,12 @@ int main(int argc, char* argv[]) {
                 continue;
             }
 
-            // Generate multiple mutations per input rule
-            for (int i = 0; i < rules_per_input && total_generated < rules_to_generate; i++) {
+            // Generate this input's share; a rejected mutation is retried,
+            // up to 10 attempts per rule wanted, and any shortfall carries on
+            int wanted = share_base + (input_index++ < share_extra) + carry;
+            int produced = 0;
+            for (int attempt = 0; produced < wanted && attempt < 10 * wanted &&
+                 total_generated < rules_to_generate; attempt++) {
                 char* new_rule = NULL;
 
             if (mode == MODE_MUTATION) {
@@ -238,13 +247,16 @@ int main(int argc, char* argv[]) {
                 new_rule = mutate_with_pattern_validation(rule_buffer, g_model, max_mutations);
             }
 
-                if (new_rule && validate_rule(new_rule)) {
+                // An output equal to its input is not a new rule: retry it
+                if (new_rule && validate_rule(new_rule) && !same_rule(new_rule, rule_buffer)) {
                     printf("%s\n", new_rule);
                     total_generated++;
+                    produced++;
                     mutations_applied++;
                 }
                 if (new_rule) free(new_rule);
             }
+            carry = wanted - produced;
         }
 
         fclose(input_fp);
@@ -824,8 +836,19 @@ int has_operation_conflict(ParsedOperation* ops, int op_count) {
 
     return 0;
 }
+// Two rules are the same if they match with spaces ignored
+static int same_rule(const char* a, const char* b) {
+    for (;; a++, b++) {
+        while (*a == ' ') a++;
+        while (*b == ' ') b++;
+        if (*a != *b) return 0;
+        if (!*a) return 1;
+    }
+}
+
 int validate_rule(const char* rule) {
-    if (!rule) return 0;
+    // A rule with no operations (empty, or only spaces) does nothing
+    if (!rule || !rule[strspn(rule, " ")]) return 0;
 
     int rule_len = strlen(rule);
     int i = 0;
