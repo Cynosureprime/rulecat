@@ -724,23 +724,14 @@ int is_redundant_operation(ParsedOperation* op, ParsedOperation* prev_ops, int p
         }
     }
 
-    // Check for repeated idempotent operations
-    if (op->op_def->class_type == OP_IDEMPOTENT) {
-        for (int i = prev_count - 1; i >= 0; i--) {
-            if (!prev_ops[i].op_def) continue;
-
-            // Same idempotent operation = wasteful
-            if (prev_ops[i].op_def->op == current_op) {
-                return 1;
-            }
-
-            // Stop at operations that would change case/structure
-            char prev_op = prev_ops[i].op_def->op;
-            if (prev_op == 'l' || prev_op == 'u' || prev_op == 'c' ||
-                prev_op == 'C' || prev_op == 't' || prev_op == 'r' ||
-                prev_op == 'E' || prev_op == 'd' || prev_op == 'q') {
-                break;
-            }
+    // Same command twice in a row: wasteful only for the idempotent ones
+    // (l u c C E: the second does nothing) and the involutions (t r k K:
+    // the pair cancels).  Any command in between can change the word, so
+    // "r -0 r" is not a repeat; and d, q, f are neither ("dd" quadruples).
+    if (strchr("lucCEtrkK", current_op)) {
+        ParsedOperation* prev = &prev_ops[prev_count - 1];
+        if (prev->op_def && prev->op_def->op == current_op) {
+            return 1;
         }
     }
 
